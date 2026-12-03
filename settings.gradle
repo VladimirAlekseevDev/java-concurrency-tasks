@@ -9,3 +9,4 @@ dependencyResolutionManagement {
 
 include 'task-01'
 include 'task-02'
+include 'task-03'
