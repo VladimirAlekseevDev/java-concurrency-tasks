@@ -14,7 +14,9 @@ import dev.valekseev.jct.task03.dto.TransferRequest;
 import dev.valekseev.jct.task03.model.Transfer;
 import dev.valekseev.jct.task03.repository.AccountRepository;
 import dev.valekseev.jct.task03.repository.TransferRepository;
+import java.time.Clock;
 import java.time.Instant;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -26,14 +28,18 @@ public class TransferService {
     private final AccountRepository accountRepository;
     private final TransferRepository transferRepository;
 
-    public TransferService(KeyLockManager accountLockManager,
-                           KeyLockManager requestLockManager,
+    private final Clock clock;
+
+    public TransferService(KeyLockManager<UUID> accountLockManager,
+                           KeyLockManager<UUID> requestLockManager,
                            AccountRepository accountRepository,
-                           TransferRepository transferRepository) {
-        this.accountLockManager = accountLockManager;
-        this.requestLockManager = requestLockManager;
-        this.accountRepository = accountRepository;
-        this.transferRepository = transferRepository;
+                           TransferRepository transferRepository,
+                           Clock clock) {
+        this.accountLockManager = Objects.requireNonNull(accountLockManager);
+        this.requestLockManager = Objects.requireNonNull(requestLockManager);
+        this.accountRepository = Objects.requireNonNull(accountRepository);
+        this.transferRepository = Objects.requireNonNull(transferRepository);
+        this.clock = Objects.requireNonNull(clock);
     }
 
     public Transfer transfer(TransferRequest request) {
@@ -77,7 +83,7 @@ public class TransferService {
                 source.getId(),
                 target.getId(),
                 request.amount(),
-                Instant.now()
+                Instant.now(clock)
         );
 
         source.withdraw(request.amount());

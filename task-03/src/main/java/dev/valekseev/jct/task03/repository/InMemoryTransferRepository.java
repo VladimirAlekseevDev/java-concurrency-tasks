@@ -1,6 +1,7 @@
 package dev.valekseev.jct.task03.repository;
 
 import static dev.valekseev.jct.task03.error.TransferError.IDEMPOTENCY_CONFLICT;
+import static dev.valekseev.jct.task03.error.TransferError.TRANSFER_ALREADY_EXISTS;
 
 import dev.valekseev.jct.task03.error.TransferException;
 import dev.valekseev.jct.task03.model.Transfer;
@@ -21,7 +22,7 @@ public class InMemoryTransferRepository implements TransferRepository {
     @Override
     public void save(Transfer transfer) {
         if (transfers.putIfAbsent(transfer.requestId(), transfer) != null) {
-            throw new TransferException(IDEMPOTENCY_CONFLICT);
+            throw new TransferException(TRANSFER_ALREADY_EXISTS);
         }
     }
 }
