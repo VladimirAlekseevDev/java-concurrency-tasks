@@ -1,81 +1,89 @@
 package dev.valekseev.jct.task03;
 
-import dev.valekseev.jct.task03.errors.AccountNotFoundException;
-import dev.valekseev.jct.task03.errors.InsufficientFundsException;
+import static dev.valekseev.jct.task03.error.TransferError.ACCOUNT_NOT_FOUND;
+import static dev.valekseev.jct.task03.error.TransferError.CURRENCY_MISMATCH;
+import static dev.valekseev.jct.task03.error.TransferError.INSUFFICIENT_FUNDS;
+import static dev.valekseev.jct.task03.error.TransferError.INVALID_AMOUNT;
+import static dev.valekseev.jct.task03.error.TransferError.MISSING_REQIRED_FIELDS;
+import static dev.valekseev.jct.task03.error.TransferError.SAME_ACCOUNT;
+
+import dev.valekseev.jct.task03.error.TransferException;
 import dev.valekseev.jct.task03.model.Account;
-import dev.valekseev.jct.task03.model.TransferRequest;
+import dev.valekseev.jct.task03.dto.TransferRequest;
 import dev.valekseev.jct.task03.repository.AccountRepository;
 import java.math.BigDecimal;
-import java.util.Objects;
 import java.util.UUID;
+import java.util.concurrent.locks.Lock;
 
 public class TransferService {
 
+    private final AccountLockManager accountLockManager;
     private final AccountRepository accountRepository;
 
-    public TransferService(AccountRepository accountRepository) {
+    public TransferService(AccountLockManager accountLockManager,
+                           AccountRepository accountRepository) {
+        this.accountLockManager = accountLockManager;
         this.accountRepository = accountRepository;
     }
 
     public void transfer(TransferRequest request) {
         validate(request);
 
-        Account source = findAccount(request.sourceAccountId());
-        Account target = findAccount(request.targetAccountId());
+        Account source = findAccountByIdOrThrow(request.sourceAccountId());
+        Account target = findAccountByIdOrThrow(request.targetAccountId());
 
         if (!source.getCurrency().equals(target.getCurrency())) {
-            throw new IllegalArgumentException("Currency mismatch");
+            throw new TransferException(CURRENCY_MISMATCH);
         }
 
-        boolean sourceFirst =
-                source.getId().compareTo(target.getId()) < 0;
+        boolean sourceFirst = source.getId().compareTo(target.getId()) < 0;
+        UUID firstId = sourceFirst ? source.getId() : target.getId();
+        UUID secondId = sourceFirst ? target.getId() : source.getId();
 
-        Account first = sourceFirst ? source : target;
-        Account second = sourceFirst ? target : source;
+        Lock firstLock = accountLockManager.getLock(firstId);
+        Lock secondLock = accountLockManager.getLock(secondId);
 
-        first.getLock().lock();
+        firstLock.lock();
         try {
-            second.getLock().lock();
+            secondLock.lock();
             try {
                 executeTransfer(source, target, request.amount());
             } finally {
-                second.getLock().unlock();
+                secondLock.unlock();
             }
         } finally {
-            first.getLock().unlock();
+            firstLock.unlock();
         }
     }
 
-    private void executeTransfer(
-            Account source,
-            Account target,
-            BigDecimal amount
-    ) {
+    private void executeTransfer(Account source, Account target, BigDecimal amount) {
         if (source.getBalance().compareTo(amount) < 0) {
-            throw new InsufficientFundsException();
+            throw new TransferException(INSUFFICIENT_FUNDS);
         }
 
         source.withdraw(amount);
         target.deposit(amount);
     }
 
-    private Account findAccount(UUID id) {
+    private Account findAccountByIdOrThrow(UUID id) {
         return accountRepository.findById(id)
-                .orElseThrow(() -> new AccountNotFoundException(id));
+                .orElseThrow(() -> new TransferException(ACCOUNT_NOT_FOUND));
     }
 
     private void validate(TransferRequest request) {
-        Objects.requireNonNull(request);
-        Objects.requireNonNull(request.sourceAccountId());
-        Objects.requireNonNull(request.targetAccountId());
-        Objects.requireNonNull(request.amount());
+        if (request == null
+            || request.sourceAccountId() == null
+            || request.targetAccountId() == null
+            || request.amount() == null) {
+            throw new TransferException(MISSING_REQIRED_FIELDS);
+        }
 
         if (request.amount().signum() <= 0) {
-            throw new IllegalArgumentException("Invalid amount");
+            throw new TransferException(INVALID_AMOUNT);
         }
 
         if (request.sourceAccountId().equals(request.targetAccountId())) {
-            throw new IllegalArgumentException("Same account");
+            throw new TransferException(SAME_ACCOUNT);
         }
     }
 }

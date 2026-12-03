@@ -4,14 +4,11 @@ import java.math.BigDecimal;
 import java.util.Currency;
 import java.util.Objects;
 import java.util.UUID;
-import java.util.concurrent.locks.Lock;
-import java.util.concurrent.locks.ReentrantLock;
 
 public class Account {
 
     private final UUID id;
     private final Currency currency;
-    private final Lock lock = new ReentrantLock();
 
     private BigDecimal balance;
 
@@ -33,17 +30,8 @@ public class Account {
         return currency;
     }
 
-    public Lock getLock() {
-        return lock;
-    }
-
     public BigDecimal getBalance() {
-        lock.lock();
-        try {
-            return balance;
-        } finally {
-            lock.unlock();
-        }
+        return balance;
     }
 
     public void withdraw(BigDecimal amount) {

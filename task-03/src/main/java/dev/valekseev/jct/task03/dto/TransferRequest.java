@@ -1,4 +1,4 @@
-package dev.valekseev.jct.task03.model;
+package dev.valekseev.jct.task03.dto;
 
 import java.math.BigDecimal;
 import java.util.UUID;
