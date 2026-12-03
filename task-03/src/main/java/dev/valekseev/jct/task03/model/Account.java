@@ -1,4 +1,4 @@
-package dev.valekseev.jct.task03;
+package dev.valekseev.jct.task03.model;
 
 import java.math.BigDecimal;
 import java.util.Currency;
@@ -46,11 +46,11 @@ public class Account {
         }
     }
 
-    void withdraw(BigDecimal amount) {
+    public void withdraw(BigDecimal amount) {
         balance = balance.subtract(amount);
     }
 
-    void deposit(BigDecimal amount) {
+    public void deposit(BigDecimal amount) {
         balance = balance.add(amount);
     }
 }
