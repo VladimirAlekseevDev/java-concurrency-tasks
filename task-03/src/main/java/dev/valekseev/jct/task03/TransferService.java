@@ -17,12 +17,11 @@ import dev.valekseev.jct.task03.repository.TransferRepository;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.concurrent.locks.Lock;
 
 public class TransferService {
 
-    private final KeyLockManager accountLockManager;
-    private final KeyLockManager requestLockManager;
+    private final KeyLockManager<UUID> accountLockManager;
+    private final KeyLockManager<UUID> requestLockManager;
 
     private final AccountRepository accountRepository;
     private final TransferRepository transferRepository;
@@ -40,24 +39,26 @@ public class TransferService {
     public Transfer transfer(TransferRequest request) {
         validateTransferRequest(request);
 
-        Lock requestLock =
-                requestLockManager.getLock(request.requestId());
+        return requestLockManager.withLock(
+                request.requestId(),
+                () -> processTransfer(request)
+        );
+    }
 
-        requestLock.lock();
-        try {
-            Optional<Transfer> existing = transferRepository.findByRequestId(request.requestId());
+    private Transfer processTransfer(TransferRequest request) {
+        Optional<Transfer> existing =
+                transferRepository.findByRequestId(request.requestId());
 
-            if (existing.isPresent()) {
-                validateSameTransfer(existing.get(), request);
-                return existing.get();
-            }
-
-            Transfer transfer = performTransfer(request);
-
-            return transfer;
-        } finally {
-            requestLock.unlock();
+        if (existing.isPresent()) {
+            validateSameTransfer(existing.get(), request);
+            return existing.get();
         }
+
+        return accountLockManager.withLocks(
+                request.sourceAccountId(),
+                request.targetAccountId(),
+                () -> performTransfer(request)
+        );
     }
 
     private Transfer performTransfer(TransferRequest request) {
@@ -67,41 +68,24 @@ public class TransferService {
         if (!source.getCurrency().equals(target.getCurrency())) {
             throw new TransferException(CURRENCY_MISMATCH);
         }
-
-        boolean sourceFirst = source.getId().compareTo(target.getId()) < 0;
-        UUID firstId = sourceFirst ? source.getId() : target.getId();
-        UUID secondId = sourceFirst ? target.getId() : source.getId();
-
-        Lock firstLock = accountLockManager.getLock(firstId);
-        Lock secondLock = accountLockManager.getLock(secondId);
-
-        firstLock.lock();
-        try {
-            secondLock.lock();
-            try {
-                if (source.getBalance().compareTo(request.amount()) < 0) {
-                    throw new TransferException(INSUFFICIENT_FUNDS);
-                }
-
-                source.withdraw(request.amount());
-                target.deposit(request.amount());
-
-                Transfer transfer = new Transfer(
-                        request.requestId(),
-                        source.getId(),
-                        target.getId(),
-                        request.amount(),
-                        Instant.now()
-                );
-                transferRepository.save(transfer);
-
-                return transfer;
-            } finally {
-                secondLock.unlock();
-            }
-        } finally {
-            firstLock.unlock();
+        if (source.getBalance().compareTo(request.amount()) < 0) {
+            throw new TransferException(INSUFFICIENT_FUNDS);
         }
+
+        Transfer transfer = new Transfer(
+                request.requestId(),
+                source.getId(),
+                target.getId(),
+                request.amount(),
+                Instant.now()
+        );
+
+        source.withdraw(request.amount());
+        target.deposit(request.amount());
+
+        transferRepository.save(transfer);
+
+        return transfer;
     }
 
     private Account findAccountByIdOrThrow(UUID id) {
