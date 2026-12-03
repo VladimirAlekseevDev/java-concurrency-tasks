@@ -35,6 +35,9 @@ public class TransferService {
                            AccountRepository accountRepository,
                            TransferRepository transferRepository,
                            Clock clock) {
+        if (accountLockManager == requestLockManager) {
+            throw new IllegalArgumentException("Account and request lock managers must be different");
+        }
         this.accountLockManager = Objects.requireNonNull(accountLockManager);
         this.requestLockManager = Objects.requireNonNull(requestLockManager);
         this.accountRepository = Objects.requireNonNull(accountRepository);

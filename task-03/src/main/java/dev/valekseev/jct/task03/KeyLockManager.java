@@ -8,15 +8,7 @@ import java.util.function.Supplier;
 
 public class KeyLockManager<K extends Comparable<? super K>> {
 
-    private final Map<K, Lock> locks =
-            new ConcurrentHashMap<>();
-
-    public Lock getLock(K accountId) {
-        return locks.computeIfAbsent(
-                accountId,
-                id -> new ReentrantLock()
-        );
-    }
+    private final Map<K, Lock> locks = new ConcurrentHashMap<>();
 
     public <T> T withLock(K key, Supplier<T> action) {
         Lock lock = getLock(key);
@@ -40,6 +32,10 @@ public class KeyLockManager<K extends Comparable<? super K>> {
         K second = ordered ? secondKey : firstKey;
 
         return withLock(first, () -> withLock(second, action));
+    }
+
+    private Lock getLock(K accountId) {
+        return locks.computeIfAbsent(accountId, id -> new ReentrantLock());
     }
 
 }
