@@ -1,6 +1,5 @@
 package dev.valekseev.jct.task03.repository;
 
-import static dev.valekseev.jct.task03.error.TransferError.IDEMPOTENCY_CONFLICT;
 import static dev.valekseev.jct.task03.error.TransferError.TRANSFER_ALREADY_EXISTS;
 
 import dev.valekseev.jct.task03.error.TransferException;

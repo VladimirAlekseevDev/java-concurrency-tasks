@@ -8,9 +8,9 @@ import static dev.valekseev.jct.task03.error.TransferError.INVALID_AMOUNT;
 import static dev.valekseev.jct.task03.error.TransferError.MISSING_REQUIRED_FIELDS;
 import static dev.valekseev.jct.task03.error.TransferError.SAME_ACCOUNT;
 
+import dev.valekseev.jct.task03.dto.TransferRequest;
 import dev.valekseev.jct.task03.error.TransferException;
 import dev.valekseev.jct.task03.model.Account;
-import dev.valekseev.jct.task03.dto.TransferRequest;
 import dev.valekseev.jct.task03.model.Transfer;
 import dev.valekseev.jct.task03.repository.AccountRepository;
 import dev.valekseev.jct.task03.repository.TransferRepository;
