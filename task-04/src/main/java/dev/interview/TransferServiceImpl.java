@@ -38,7 +38,6 @@ class TransferServiceImpl implements TransferService {
                 return executeTransfer(request);
             }
 
-            // Use a new statement to see the result committed by the competing transaction.
             return checkIfExecutedTransferExists(request)
                     .orElseThrow(() -> new IllegalStateException("Claimed key has no completed transfer"));
         });
@@ -71,15 +70,18 @@ class TransferServiceImpl implements TransferService {
         Account fromAccount = ordered ? firstAccount : secondAccount;
         Account toAccount = ordered ? secondAccount : firstAccount;
 
-        if (!fromAccount.currency().equals(toAccount.currency())) {
+        if (!request.currency().equals(fromAccount.currency())
+                || !request.currency().equals(toAccount.currency())) {
             throw new TransferException(ErrorCode.CURRENCY_MISMATCH);
         }
         if (fromAccount.balanceMinor() < request.amountMinor()) {
             throw new TransferException(ErrorCode.NOT_ENOUGH_FUNDS);
         }
 
-        accountRepository.updateBalance(fromAccount.id(), fromAccount.balanceMinor() - request.amountMinor());
-        accountRepository.updateBalance(toAccount.id(), toAccount.balanceMinor() + request.amountMinor());
+        long updatedFromBalance = fromAccount.balanceMinor() - request.amountMinor();
+        long updatedToBalance = Math.addExact(toAccount.balanceMinor(), request.amountMinor());
+        accountRepository.updateBalance(fromAccount.id(), updatedFromBalance);
+        accountRepository.updateBalance(toAccount.id(), updatedToBalance);
 
         Transfer executedTransfer = new Transfer(
                 null,

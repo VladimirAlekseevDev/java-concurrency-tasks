@@ -6,7 +6,7 @@ import java.util.UUID;
 interface AccountRepository {
 
     /**
-     * SELECT * FROM account WHERE idempotency_key=:id FOR NO KEY UPDATE;
+     * SELECT * FROM account WHERE account.id = :id FOR NO KEY UPDATE;
      */
     Optional<Account> getForUpdateById(UUID id);
 
